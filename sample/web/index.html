@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="stylesheet" href="assets/css/main.css">
+    <title>اتصال به سرویس - نمونه کد ساده</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jsrsasign/11.1.0/jsrsasign-all-min.js"></script>
+</head>
+<body>
+<div class="container">
+    <h1>🔗 اتصال به سرویس</h1>
+    <p class="subtitle">نمونه کد ساده برای اتصال به API با امضای دیجیتال</p>
+
+    <!-- قسمت Endpoint -->
+    <div class="form-group">
+        <label>
+            <span class="icon">📡</span>
+            آدرس Endpoint
+        </label>
+        <input type="text" id="endpoint" value="http://192.168.1.24:2449"
+               placeholder="http://ip:2449/data">
+    </div>
+
+    <!-- قسمت کلید خصوصی -->
+    <div class="form-group">
+        <label>
+            <span class="icon">🔐</span>
+            کلید خصوصی شما (Your Private Key)
+        </label>
+        <div class="display-box" id="myPrivateKey">MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQgFQMXWgwu2ikOkVME3L5SZo2CzzJtUPOzxgPJ96KAZ5ehRANCAAQH0MxOEQEuvYU1qVycJWQ3jqF9JWkTW/OMAZ3AekT1OnRN2dYyTF94qB3/6zhq8/awQ39GQJWymymjCcS8tOoQ</div>
+    </div>
+
+    <!-- قسمت کلید عمومی شما -->
+    <div class="form-group">
+        <label>
+            <span class="icon">🔑</span>
+            کلید عمومی شما (Your Public Key)
+        </label>
+        <div class="display-box" id="myPublicKey">
+            MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEB9DMThEBLr2FNalcnCVkN46hfSVpE1vzjAGdwHpE9Tp0TdnWMkxfeKgd/+s4avP2sEN/RkCVspspownEvLTqEA==
+        </div>
+    </div>
+
+    <!-- قسمت کلید عمومی نت بی پوز -->
+    <div class="form-group">
+        <label>
+            <span class="icon">🔑</span>
+            کلید عمومی نت بی پوز (NetBee Pos Public Key)
+        </label>
+        <div class="display-box" id="netbeePosPublicKey">
+            MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEjWrmg+dm7+Kk0cX3PJcP7OMv8KalJfvcWvrf6O2wXaNaD0BK3htCMszWhy3uAc9Wyudtq49sM9P7oPELaDhJwA==
+        </div>
+    </div>
+
+    <!-- فرمت امضا -->
+    <div class="form-group">
+        <label>
+            <span class="icon">📝</span>
+            فرمت امضا (Signature Format)
+        </label>
+        <input type="text" id="signFormat" value="#20000,123456,#"/>
+        <small>نحوه فرمت این بخش در داکیومنت ذکر شده است. فرمت: #price_rial,uuid,payload#</small>
+    </div>
+
+    <!-- قسمت امضا -->
+    <div class="form-group hidden" id="signatureGroup">
+        <label>
+            <span class="icon">✍️</span>
+            امضا (Signature)
+        </label>
+        <div class="display-box success" id="signature"></div>
+    </div>
+
+    <!-- قسمت هش -->
+    <div class="form-group hidden" id="hashGroup">
+        <label>
+            <span class="icon">#️⃣</span>
+            هش SHA-256
+        </label>
+        <div class="display-box info" id="hash"></div>
+    </div>
+
+    <!-- دکمه اتصال -->
+    <button id="connectBtn" onclick="connectToService()">
+        🚀 اتصال به سرویس
+    </button>
+
+    <!-- نمایش پاسخ -->
+    <div id="responseContainer" class="hidden">
+        <div class="form-group">
+            <label>
+                <span class="icon">📥</span>
+                پاسخ سرویس:
+            </label>
+            <div class="response-box" id="response"></div>
+        </div>
+    </div>
+
+    <!-- راهنما -->
+    <div class="guide">
+        <h3>💡 راهنمای استفاده:</h3>
+        <ul>
+            <li>• <strong>Endpoint:</strong> آدرس دستگاهی که نت بی پوز بر روی آن اجرا شده است</li>
+            <li>• <strong>Private Key:</strong> کلید خصوصی شما برای امضای درخواست</li>
+            <li>• <strong>Public Key:</strong> کلید عمومی شما که باید در نرم افزار نت بی پوز قرار داده شود</li>
+            <li>• <strong>Signature Format:</strong> فرمت داده برای امضا (#price_rial,uuid,payload#)</li>
+            <li>• <strong>Signature:</strong> امضای دیجیتال با الگوریتم SHA256withECDSA</li>
+            <li>• <strong>Port:</strong> پورت نت بی پوز 2449 در نظر گرفته شده است</li>
+        </ul>
+    </div>
+</div>
+
+<script>
+    // کلاس SignatureManager
+    class SignatureManager {
+        static async sign(privateKeyPem, data) {
+            try {
+                const keyToUse = `-----BEGIN PRIVATE KEY-----${privateKeyPem}-----END PRIVATE KEY-----`;
+                const sig = new KJUR.crypto.Signature({alg: "SHA256withECDSA"});
+                sig.init(keyToUse);
+                sig.updateString(data);
+                const hexSignature = sig.sign();
+
+                return hextob64(hexSignature);
+            } catch (err) {
+                console.error("Signing error:", err);
+                throw err;
+            }
+        }
+
+        static async verify(publicKeyPem, signatureBase64, data) {
+            try {
+                const keyToUse = `-----BEGIN PUBLIC KEY-----${publicKeyPem}-----END PUBLIC KEY-----`;
+                const sig = new KJUR.crypto.Signature({alg: "SHA256withECDSA"});
+                sig.init(keyToUse);
+                sig.updateString(data);
+
+                const hexSignature = b64tohex(signatureBase64);
+
+                return sig.verify(hexSignature);
+            } catch (err) {
+                console.error("Verification error:", err);
+                return false;
+            }
+        }
+    }
+
+    // تابع ساخت هش SHA-256
+    async function generateHash(text) {
+        const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+        return [...new Uint8Array(hash)].map(x => x.toString(16).padStart(2, "0")).join("");
+    }
+
+    // تابع ساخت امضا
+    async function generateSignature(dataToSign, privateKey) {
+        const hash = await generateHash(dataToSign);
+        document.getElementById('hash').textContent = hash;
+        document.getElementById('hashGroup').classList.remove('hidden');
+
+        const signature = await SignatureManager.sign(privateKey, dataToSign);
+        document.getElementById('signature').textContent = signature;
+        document.getElementById('signatureGroup').classList.remove('hidden');
+
+        return signature;
+    }
+
+    // متغیر WebSocket
+    let ws = null;
+
+    // تابع ساخت درخواست پرداخت
+    async function createRequestPay(amount, uuid, payload, privateKey) {
+        const sign = await SignatureManager.sign(
+            privateKey,
+            `#${amount},${uuid},${payload ? payload : ''}#`
+        );
+
+        return JSON.stringify({
+            "type": "payment_request",
+            "data": {
+                "entity_type": "payment_request",
+                "amount": amount,
+                "stan_id": uuid,
+                "payload": payload,
+                "sign": sign
+            }
+        });
+    }
+
+    /* ============================
+       تابع ریست کامل سیستم
+    ============================ */
+    function resetAll() {
+        const btn = document.getElementById("connectBtn");
+        btn.disabled = false;
+        btn.innerHTML = "🚀 اتصال به سرویس";
+
+        if (ws) ws.close();
+        ws = null;
+    }
+
+    /* ============================
+       اتصال به سرویس
+    ============================ */
+    async function connectToService() {
+        const endpoint = document.getElementById('endpoint').value;
+        const privateKey = document.getElementById('myPrivateKey').textContent.trim();
+        const signFormat = document.getElementById('signFormat').value.trim();
+        const btn = document.getElementById('connectBtn');
+        const responseBox = document.getElementById('response');
+        const responseContainer = document.getElementById('responseContainer');
+
+        // فعال‌سازی حالت لودینگ
+        btn.disabled = true;
+        btn.innerHTML = '<span class="spinner"></span> در حال اتصال...';
+
+        responseBox.textContent = "";
+        responseContainer.classList.remove("hidden");
+
+        // پارس فرمت ورودی (#amount,uuid,payload#)
+        const match = signFormat.match(/#(\d+),([^,]+),([^#]*)#/);
+        if (!match) {
+            responseBox.textContent = "❌ فرمت امضا اشتباه است";
+            resetAll();
+            return;
+        }
+
+        const amount = parseInt(match[1]);
+        const uuid = match[2];
+        const payload = match[3];
+
+        // ساخت هش و امضا
+        const dataToSign = `#${amount},${uuid},${payload}#`;
+        await generateSignature(dataToSign, privateKey);
+
+        // آدرس WebSocket
+        const wsUrl = endpoint.replace(/^http/, "ws");
+
+        if (ws) ws.close();
+        ws = new WebSocket(wsUrl);
+
+        /* -------------------------
+           اتصال برقرار شد
+        ------------------------- */
+        ws.onopen = async () => {
+            responseBox.textContent += "اتصال برقرار شد.\nدر حال ارسال درخواست...\n";
+
+            const req = await createRequestPay(amount, uuid, payload, privateKey);
+            ws.send(req);
+
+            responseBox.textContent += "درخواست ارسال شد.\n";
+        };
+
+        /* -------------------------
+           پیام دریافتی
+           (منطق درست/غلط پرداخت)
+        ------------------------- */
+        ws.onmessage = (event) => {
+            let msg;
+
+            try {
+                msg = JSON.parse(event.data);
+            } catch {
+                responseBox.textContent += "پیام نامعتبر دریافت شد.\n";
+                return;
+            }
+
+            responseBox.textContent += "\n📥 پیام:\n" + JSON.stringify(msg, null, 2) + "\n";
+
+            // پرداخت موفق
+            if (msg.type === "payment_success") {
+                responseBox.textContent += "\n✅ پرداخت موفق بود\n";
+                resetAll();
+            }
+
+            // پرداخت ناموفق
+            if (msg.type === "payment_failed") {
+                responseBox.textContent += "\n❌ پرداخت ناموفق بود\n";
+                responseBox.textContent += "دلیل: " + msg.data.error + "\n";
+                resetAll();
+            }
+        };
+
+        /* -------------------------
+           خطا در WebSocket
+        ------------------------- */
+        ws.onerror = () => {
+            responseBox.textContent += "\n❌ خطا در اتصال\n";
+            resetAll();
+        };
+
+        ws.onclose = () => {
+            responseBox.textContent += "🔌 اتصال بسته شد.\n";
+        };
+    }
+
+    // ارسال با Enter
+    document.getElementById('endpoint').addEventListener('keypress', function (e) {
+        if (e.key === 'Enter') {
+            connectToService();
+        }
+    });
+
+</script>
+
+</body>
+</html>
