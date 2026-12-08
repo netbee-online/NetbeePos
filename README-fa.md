@@ -1,9 +1,11 @@
 [فارسی](./README-fa.md) | [English](./README.md)
 
-# NetbeePos
+آخرین نسخه از این سند را دریافت کنید
 
-مرجع پروتکل یکپارچه‌سازی نرم‌افزارها با نت‌بی پوز.
+[دانلود](https://raw.githubusercontent.com/netbee-online/NetbeePos/main/NetbeePOS-Protocol.pdf)
 
-[دانلود مستند پروتکل نت‌بی پوز](./NetbeePOS-Protocol.pdf)
+-----------------------------------------------------------
 
-[مستندات تفصیلی پروژه به انگلیسی](./README.md).
+کد نمونه برای کاتلین
+
+[رها کردن GitHub](https://github.com/netbee-online/NetbeePosSampleKotlin)
